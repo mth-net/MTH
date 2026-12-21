@@ -170,10 +170,11 @@ function mkClient(U,K){
  let ses=null;try{ses=JSON.parse(localStorage.getItem("mth_sb"))}catch(e){}
  const save=x=>{ses=x&&x.access_token?{...x,exp:Date.now()+x.expires_in*1000}:null;try{localStorage.setItem("mth_sb",JSON.stringify(ses))}catch(e){}};
  const http=async(path,method="GET",body,h={})=>{try{
-   const r=await fetch(U+path,{method,headers:{apikey:K,"Content-Type":"application/json",...(ses?{Authorization:"Bearer "+ses.access_token}:{}),...h},body:body?JSON.stringify(body):undefined});
+   const plain=method==="GET"&&!ses;
+   const r=plain?await fetch(U+path+(path.includes("?")?"&":"?")+"apikey="+K,{cache:"no-store"}):await fetch(U+path,{method,headers:{apikey:K,"Content-Type":"application/json",...(ses?{Authorization:"Bearer "+ses.access_token}:{}),...h},body:body?JSON.stringify(body):undefined});
    const t=await r.text(),d=t?JSON.parse(t):null;
    return r.ok?{data:d,error:null}:{data:null,error:{message:(d&&(d.message||d.msg||d.error_description))||"HTTP "+r.status}};
-  }catch(e){return{data:null,error:{message:"ارتباط با سرور برقرار نشد"}}}};
+  }catch(e){return{data:null,error:{message:"ارتباط با سرور برقرار نشد ["+e.name+": "+e.message+"] "+method+" "+path.split("?")[0]}}}};
  const fresh=async()=>{if(!ses||ses.exp-Date.now()>60000)return;const old=ses;ses=null;const r=await http("/auth/v1/token?grant_type=refresh_token","POST",{refresh_token:old.refresh_token});if(r.data)save(r.data);else if(/HTTP|Refresh|Session/i.test(r.error.message))save(null);else ses=old};
  const api=async(...a)=>{await fresh();return http(...a)};
  const from=t=>{let m="GET",body,h={},qs=[],ord=[];const b={
